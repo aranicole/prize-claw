@@ -77,7 +77,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--cyan)}
 
 <section id="t-prizes" class="tab">
 <div class="card"><h2>Add a prize</h2>
-<div class="row"><input type="text" id="pName" placeholder="Prize name, e.g. $50" maxlength="30"><input type="text" id="pEmoji" placeholder="🎁" maxlength="4" style="max-width:64px;flex:none"></div>
+<div class="row"><input type="text" id="pName" placeholder="Prize name, e.g. $50" maxlength="30"><input type="text" id="pEmoji" placeholder="🎁 or ₱" maxlength="4" style="max-width:64px;flex:none"></div>
 <div class="row"><input type="file" id="pFile" accept="image/*" style="flex:1;color:var(--mut)"><button class="b" id="pAdd">Add prize</button></div>
 <label class="row"><input type="checkbox" id="rmWon"> Remove a prize from the machine once it is won</label></div>
 <div class="card"><h2>Sponsor</h2>
@@ -101,8 +101,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--cyan)}
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const KEY='prizeClaw.v1';
-const DEF={nid:10,prizes:[['$5','💵'],['$10','💰'],['$20','🪙'],['$50','💎'],['$100','🏆']].map((a,i)=>({id:i+1,name:a[0],emoji:a[1],img:''})),players:[],sponsor:{img:'',name:''},history:[],removeWon:false,mute:false};
+const DEF={nid:10,prizes:[['₱50','₱'],['₱100','₱'],['₱200','₱'],['₱500','₱'],['₱1,000','₱']].map((a,i)=>({id:i+1,name:a[0],emoji:a[1],img:''})),players:[],sponsor:{img:'',name:''},history:[],removeWon:false,mute:false};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)))}catch(e){S=structuredClone(DEF)}
+// switch untouched old dollar defaults to pesos
+const OLD=['$5','$10','$20','$50','$100'];if(S.prizes.length===5&&S.prizes.every((p,i)=>p.name===OLD[i]))S.prizes=structuredClone(DEF.prizes);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Storage is full. Try smaller images.')}};
 // Unbiased random integer in [0,n) from the browser's cryptographic RNG
 function rnd(n){const a=new Uint32Array(1),lim=Math.floor(2**32/n)*n;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n}
@@ -205,7 +207,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.query
 function readImg(f,max){return new Promise(r=>{const fr=new FileReader;fr.onload=()=>{const im=new Image;im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.82))};im.src=fr.result};fr.readAsDataURL(f)})}
 const relayout=()=>{if(busy)dirty=true;else layout();setBtns()};
 $('#pAdd').onclick=async()=>{const n=$('#pName').value.trim();if(!n)return $('#pName').focus();const f=$('#pFile').files[0];
- S.prizes.push({id:S.nid++,name:n,emoji:$('#pEmoji').value.trim()||'🎁',img:f?await readImg(f,200):''});$('#pName').value=$('#pEmoji').value='';$('#pFile').value='';save();renderPrizes();relayout()};
+ S.prizes.push({id:S.nid++,name:n,emoji:$('#pEmoji').value.trim()||(n.startsWith('₱')?'₱':'🎁'),img:f?await readImg(f,200):''});$('#pName').value=$('#pEmoji').value='';$('#pFile').value='';save();renderPrizes();relayout()};
 $('#rmWon').onchange=e=>{S.removeWon=e.target.checked;save()};
 $('#spN').oninput=e=>{S.sponsor.name=e.target.value;save();renderSponsor()};
 $('#spF').onchange=async e=>{if(e.target.files[0]){S.sponsor.img=await readImg(e.target.files[0],400);save();renderSponsor()}};

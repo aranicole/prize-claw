@@ -168,14 +168,14 @@ async function grab(){
  await tw(claw,'x',CH/2,900);await tw(claw,'open',1,250);                                   // carry to chute, release
  held.fx=claw.x;held.fy=claw.y+pos.r+22;beep(200,.3,'sawtooth',.05);
  await tw(held,'fy',FLOOR-pos.r-2,500);held.shown=true;beep(660,.15,'triangle',.06);          // reveal only after landing in the prize area
- S.history.unshift({name:current.name,prize:prize.name,emoji:prize.emoji||'🎁',img:prize.img||'',t:Date.now()});save();renderHist();
+ S.history.unshift({pid:current.id,name:current.name,prize:prize.name,emoji:prize.emoji||'🎁',img:prize.img||'',t:Date.now()});save();renderHist();renderPlayers();
  showWin(prize);
 }
 function showMiss(){$('#wName').textContent=current.name;$('#wLbl').textContent='missed!';$('#wPrize').textContent='No prize this time';$('#wEm').textContent='😢';$('#win').classList.add('on');beep(200,.3,'sawtooth',.06);beep(150,.4,'sawtooth',.06,.25)}
 function showWin(p){$('#wName').textContent=current.name;$('#wLbl').textContent='won';$('#wPrize').textContent=p.name;$('#wEm').innerHTML=p.img?`<img src="${p.img}" alt="">`:esc(p.emoji||'🎁');$('#win').classList.add('on');jingle();confetti()}
 function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<70;i++){const s=document.createElement('span');s.className='cf';s.style.left=rnd(100)+'vw';s.style.background=['#ff3d81','#29d3ff','#ffd23f','#7cff6b'][rnd(4)];s.style.animationDelay=rnd(600)+'ms';document.body.appendChild(s);setTimeout(()=>s.remove(),3500)}}
 $('#wNext').onclick=()=>{$('#win').classList.remove('on');const w=held&&held.p;held=null;
- if(w&&S.removeWon&&S.prizes.length>1){S.prizes=S.prizes.filter(p=>p.id!==w.id);save();renderPrizes()}
+ if(w&&S.removeWon&&S.prizes.length>1){S.removed=(S.removed||[]).concat(w);S.prizes=S.prizes.filter(p=>p.id!==w.id);save();renderPrizes()}
  layout();claw.x=CH+24+rnd(W-CH-48);claw.y=40;claw.open=1;busy=false;drawPlayer()};
 
 /* ---------- blower: re-shuffles where every prize sits ---------- */
@@ -185,9 +185,12 @@ async function blow(){if(busy||!S.prizes.length)return;busy=true;dir=0;setBtns()
  B.u=0;B.on=true;whoosh();await tw(B,'u',1,1500);
  for(const id in P){const q=P[id];q.x=q.nx;q.y=q.ny;q.rot=q.rot0}B.on=false;busy=false;setBtns()}
 /* ---------- players ---------- */
-async function drawPlayer(){if(!S.players.length){current=null;$('#pl').textContent='Add players to start';setBtns();return}
- busy=true;setBtns();for(let i=0;i<12;i++){$('#pl').textContent=S.players[rnd(S.players.length)].name;beep(500+i*30,.04,'square',.03);await new Promise(r=>setTimeout(r,60+i*8))}
- current=S.players[rnd(S.players.length)];$('#pl').textContent=current.name;busy=false;setBtns();beep(880,.15,'triangle',.06)}
+const hasWon=p=>S.history.some(h=>h.pid===p.id||(h.pid==null&&h.name===p.name));
+async function drawPlayer(){current=null;if(!S.players.length){$('#pl').textContent='Add players to start';setBtns();return}
+ const el=S.players.filter(p=>!hasWon(p));   // each player can win only once
+ if(!el.length){$('#pl').textContent='🎉 Everyone has won! Reset history for a new session';setBtns();return}
+ busy=true;setBtns();for(let i=0;i<12;i++){$('#pl').textContent=el[rnd(el.length)].name;beep(500+i*30,.04,'square',.03);await new Promise(r=>setTimeout(r,60+i*8))}
+ current=el[rnd(el.length)];$('#pl').textContent=current.name;busy=false;setBtns();beep(880,.15,'triangle',.06)}
 function setBtns(){$('#G').disabled=busy||!current||!S.prizes.length;$('#L').disabled=$('#R').disabled=$('#BL').disabled=busy}
 
 /* ---------- controls ---------- */
@@ -218,11 +221,17 @@ $('#nList').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const 
  if(b.dataset.a==='del'){S.players=S.players.filter(x=>x!==p);if(current&&current.id===p.id&&!busy){current=null;drawPlayer()}}
  else{const n=prompt('Player name',p.name);if(n&&n.trim())p.name=n.trim();if(current&&current.id===p.id){$('#pl').textContent=p.name}}
  save();renderPlayers()};
-$('#hReset').onclick=()=>{if(confirm('Clear all winners and start a new session?')){S.history=[];save();renderHist()}};
+let rt=0;const RL='Reset history, new session';
+$('#hReset').onclick=function(){const b=this;   // in-app two-tap confirm (browser confirm() boxes are blocked on some phones)
+ if(busy){b.textContent='Wait for the current turn to finish';setTimeout(()=>b.textContent=RL,2000);return}
+ if(!rt){b.textContent='Tap again to confirm reset';rt=setTimeout(()=>{rt=0;b.textContent=RL},4000);return}
+ clearTimeout(rt);rt=0;b.textContent=RL;
+ S.history=[];S.prizes=S.prizes.concat(S.removed||[]);S.removed=[];save();
+ renderHist();renderPrizes();renderPlayers();layout();claw.x=CH+24+rnd(W-CH-48);claw.y=40;claw.open=1;held=null;drawPlayer()};
 
 function renderSponsor(){$('#spImg').innerHTML=S.sponsor.img?`<img src="${S.sponsor.img}" alt="Sponsor">`:'🎁';$('#spName').textContent=S.sponsor.name?'Presented by '+S.sponsor.name:'Add a sponsor photo in Setup'}
 function renderPrizes(){$('#pList').innerHTML=`<h2>Prizes in the machine (${S.prizes.length})</h2>`+S.prizes.map(p=>`<div class="item"><div class="th">${p.img?`<img src="${p.img}" alt="">`:esc(p.emoji||'🎁')}</div><div class="t">${esc(p.name)}</div><button class="b s" data-a="ren" data-i="${p.id}">Rename</button><button class="b s" data-a="${p.img?'clr':'img'}" data-i="${p.id}">${p.img?'No image':'Image'}</button><button class="b d" data-a="del" data-i="${p.id}" aria-label="Remove">✕</button></div>`).join('')}
-function renderPlayers(){$('#nList').innerHTML=`<h2>Players (${S.players.length})</h2>`+(S.players.map(p=>`<div class="item"><div class="t">${esc(p.name)}</div><button class="b s" data-a="ren" data-i="${p.id}">Edit</button><button class="b d" data-a="del" data-i="${p.id}" aria-label="Remove">✕</button></div>`).join('')||'<p>No players yet.</p>')}
+function renderPlayers(){$('#nList').innerHTML=`<h2>Players (${S.players.length})</h2>`+(S.players.map(p=>`<div class="item"><div class="t">${esc(p.name)}${hasWon(p)?' ✅ won':''}</div><button class="b s" data-a="ren" data-i="${p.id}">Edit</button><button class="b d" data-a="del" data-i="${p.id}" aria-label="Remove">✕</button></div>`).join('')||'<p>No players yet.</p>')}
 function renderHist(){$('#hList').innerHTML=S.history.map(h=>`<div class="item"><div class="th">${h.img?`<img src="${h.img}" alt="">`:esc(h.emoji)}</div><div class="t"><b>${esc(h.name)}</b> won ${esc(h.prize)}<small>${new Date(h.t).toLocaleString()}</small></div></div>`).join('')||'<p>No winners yet. Play a round!</p>'}
 $('#rmWon').checked=S.removeWon;$('#spN').value=S.sponsor.name;$('#mute').textContent=S.mute?'🔇 Muted':'🔊 Sound';
 renderSponsor();renderPrizes();renderPlayers();renderHist();layout();setBtns();drawPlayer();

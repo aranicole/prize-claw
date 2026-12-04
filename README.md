@@ -20,4 +20,4 @@ When you change files, bump `C='claw-v1'` in `sw.js` so installed copies refresh
 ## How fairness works
 Every turn the prizes get random sizes and random positions (`crypto.getRandomValues`), and all of them are covered with the sponsor's image so nobody can see which is which. The claw starts at a random spot. The player aims with LEFT/RIGHT, and the claw drops straight down with no auto-aim: it takes the prize it physically lands on, or misses if it lands on nothing. The prize is revealed only after it lands in the prize area, then recorded in history. Nothing is predetermined. The blower re-randomizes sizes and positions.
 
-Players are drawn with the same RNG. Settings, images and history are stored in the browser's localStorage.
+Players are drawn with the same RNG, and each player can win only once per session (misses don't count). When everyone has won, use Reset history to start a new session. Settings, images and history are stored in the browser's localStorage.
